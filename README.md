@@ -20,5 +20,5 @@ LoveMaster/
 ## 第一阶段推进清单（评测基准与 Baseline）
 
 - [x] Step 1：初始化项目目录骨架与结构化输出规范 `eval/schema.json`
-- [ ] Step 2：编写首批黄金测试集 `eval/test_cases.jsonl` 与 `prompts/baseline_v1.txt`
+- [x] Step 2：编写首批黄金测试集 `eval/test_cases.jsonl` 与 `prompts/baseline_v1.txt`
 - [ ] Step 3：跑通本地 Ollama Baseline 评测脚本，统计 JSON 合法率与字段完整度，并记录首份实验报告
