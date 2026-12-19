@@ -1,0 +1,45 @@
+### LoveMaster v4 Native bf16 LoRA Training Config (48GB GPU, e.g. vGPU-48GB / A40 / L40)
+### v4 数据说明：
+### 1. 训练集 = v3 既有 7 字段结构化样本（712 train / 79 valid）+ 新增 500 条自然对话/心理陪伴/身份/拒答样本按 A-E 分层 9:1 切分（450 train / 50 valid）
+### 2. 合并后 data/v4_sft/train.jsonl 约 1,162 条，data/v4_sft/valid.jsonl 约 129 条
+### 3. 云端 LLaMA-Factory 的 lf_data/dataset_info.json 中 lovemaster_train 的 file_name 指向 data/v4_sft/train.jsonl，
+###    lovemaster_valid 的 file_name 指向 data/v4_sft/valid.jsonl（columns 均为 messages，且不再限制 single-turn）
+### 4. 双模式 System Prompt 隔离：v3 结构化样本走 prompts/baseline_v2.txt 输出 7 字段 JSON；
+###    v4 companion 样本走 prompts/companion_v1.txt 输出自然中文纯文本（身份/跨界拒答保留空 system 裸测样本）
+### 5. 保留 configs/train_qlora_v4_24gb.yaml 给 24GB 显卡（RTX 4090 / 4090D / 3090）复用
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+dataset_dir: /root/autodl-tmp/LoveMaster/lf_data
+dataset: lovemaster_train
+eval_dataset: lovemaster_valid
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+
+output_dir: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_lora_v4_48gb
+overwrite_output_dir: true
+logging_steps: 5
+save_strategy: epoch
+eval_strategy: steps
+eval_steps: 25
+plot_loss: true
+
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4
+per_device_eval_batch_size: 4
+learning_rate: 5.0e-5
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+
+report_to: tensorboard

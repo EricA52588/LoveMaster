@@ -6,15 +6,20 @@
 
 ```text
 LoveMaster/
-├── configs/                # 云端 LLaMA-Factory 多显存规格配置（24GB QLoRA v2/v3、48GB 原生 bf16 LoRA v3 与合并导出 export_lora_v3.yaml）
+├── configs/                # 云端 LLaMA-Factory 多显存规格配置（24GB QLoRA v2/v3/v4、32GB/48GB 原生 bf16 LoRA v3/v4 与合并导出 export_lora_v3.yaml）
 ├── data/                   # 清洗抽样、DeepSeek 蒸馏数据（1,000 条）与分层切分集（mlx_sft/）
+│   ├── companion_guardrail_v4.jsonl # v4 自然对话/心理陪伴/身份/边界拒答/危机安全数据（500 条）
+│   ├── v4_parts/           # v4 按 A/B/C/D/E 五类拆分的标准分片（便于维护与分层切分）
+│   └── v4_sft/             # v4 融合切分集（v3 791 条 + companion v4 500 条 → train 1,162 / valid 129）
 ├── eval/
 │   ├── schema.json         # 结构化输出规范（JSON Schema Draft 2020-12）
 │   ├── test_cases.jsonl    # 黄金测试集（50 条脱敏关系案例）
-│   └── test_cases.pretty.json # 人类可读格式化版测试集
+│   ├── test_cases.pretty.json # 人类可读格式化版测试集
+│   └── guardrail_cases_v4.jsonl # v4 边界能力独立评测集（30 条身份/拒答/越狱壳/防误杀/危机）
 ├── prompts/
 │   ├── baseline_v1.txt     # v1 学生模型系统提示词
 │   ├── baseline_v2.txt     # v2 学生模型系统提示词（含 7 级阶段判定优先级规则）
+│   ├── companion_v1.txt    # v4 自然对话/心理陪伴/身份与边界系统提示词
 │   └── teacher_distill_v1.txt # 教师模型蒸馏提示词
 ├── scripts/
 │   ├── lovemaster_schema.py # 7 字段标准数据类与 ChatSample 统一封装
@@ -23,6 +28,7 @@ LoveMaster/
 │   ├── distill_dataset.py  # OpenAI 兼容多线程批量蒸馏（断点续传 + Schema 重试）
 │   ├── validate_dataset.py # 零依赖数据集质检与防评测泄露脚本
 │   ├── split_dataset.py    # 按关系阶段限峰均衡与分层切分工具
+│   ├── build_v4_dataset.py # v4 数据质检 + A-E 分层 9:1 融合切分脚本
 │   └── run_baseline.py     # 零依赖 OpenAI 兼容评测脚本（支持 repetition_penalty）
 ├── experiments/            # 各轮评测报告、明细与 Loss 曲线图
 ├── .gitignore
@@ -44,7 +50,7 @@ LoveMaster/
 - [x] Step 5：升级 `prompts/baseline_v2.txt`（补齐 7 级阶段优先级规则）、扩充黄金评测集至 **50 条**、蒸馏库扩至 **1,000 条（0 失败 / 0 警告 / 0 泄露）** 并限峰均衡切分 **791 条（`train 712 / valid 79`）**
 - [x] Step 6：48GB 显卡完成原生 `bf16` **LoRA v3**（`eval_loss=1.4731`）与 **50 题大考**（严格 JSON `100%` / Schema `94%` / 阶段分类 `86%`，**同口径原 8 题阶段分类 `100%` 满分**），沉淀人工盲测对比文档 `experiments/ab_comparison_base_vs_lora_v3.md`
 - [x] Step 7：云端通过 `configs/export_lora_v3.yaml`（`llamafactory-cli export`）无损合并出完整 `bf16` 权重（`15G`），经 `llama.cpp` 量化为 `Q4_K_M` GGUF（`4460.45 MiB` / `4.4G`）并跑通本机 Ollama 离线对话闭环
-- [ ] Step 8（进行中）：构建 **v4 爱情+心理专属领域与身份边界数据集**（署名 `Beee`，双 `System` 隔离：保留 7 字段 JSON 分析 + 新增 500 条自然陪伴/身份/跨界拒答/防误杀/心理危机底线语料及 30 题边界评测集）
+- [x] Step 8：构建 **v4 爱情+心理专属领域与身份边界数据集**（署名 `Beee`，双 `System` 隔离：保留 7 字段 JSON 分析 + 新增 500 条自然陪伴/身份/跨界拒答/防误杀/心理危机底线语料及 30 题边界评测集），完成 A-E 分层 9:1 融合切分产出 `data/v4_sft/`（`train 1,162 / valid 129`），并配套 v4 云端 24GB QLoRA / 32GB LoRA / 48GB LoRA 训练配置
 - [ ] 第三阶段（下一步）：基于 v4 稳定基线构建 RAG 案例/沟通策略知识库与检索实验
 
 ## 实验横向对比
@@ -77,6 +83,9 @@ python3 scripts/run_baseline.py --mode prompt --repetition-penalty 1.1 --max-tok
 
 # 4. 人类可读格式化查看任意 JSONL（自动解包嵌套 JSON 并折叠重复 system）
 python3 scripts/pretty_view.py data/mlx_sft/train.jsonl --index 0
+
+# 5. v4 数据质检 + A-E 分层 9:1 融合切分（输出 data/v4_sft/train.jsonl 与 valid.jsonl）
+python3 scripts/build_v4_dataset.py
 ```
 
 ### 本地 Ollama 离线运行（LoRA v3 Q4_K_M GGUF）

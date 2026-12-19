@@ -1,0 +1,46 @@
+### LoveMaster v4 Native bf16 LoRA Training Config (32GB GPU, e.g. vGPU-32GB / RTX 5090 32GB)
+### 32GB 显存适配要点：
+### 1. 保持原生 bf16 标准 LoRA（去掉 quantization_bit: 4，无 4bit 量化损耗，速度与精度均优于 QLoRA）
+### 2. 相比 48GB 配置，将 per_device_train_batch_size 降至 2、gradient_accumulation_steps 提至 8（等效 batch 仍为 16），
+###    并显式开启 gradient_checkpointing: true，将 4096 长上下文峰值显存压在 ~23-26GB 安全区间内
+###    （若极端长样本仍报 OOM，可进一步改为 per_device_train_batch_size: 1 + gradient_accumulation_steps: 16）
+### 3. 云端 LLaMA-Factory 的 lf_data/dataset_info.json 中 lovemaster_train 指向 data/v4_sft/train.jsonl，
+###    lovemaster_valid 指向 data/v4_sft/valid.jsonl（columns 均为 messages）
+### 4. 按多卡配置保留约定，独立保留 24GB（train_qlora_v4_24gb.yaml）与 48GB（train_lora_v4_48gb.yaml）配置
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+dataset_dir: /root/autodl-tmp/LoveMaster/lf_data
+dataset: lovemaster_train
+eval_dataset: lovemaster_valid
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+
+output_dir: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_lora_v4_32gb
+overwrite_output_dir: true
+logging_steps: 5
+save_strategy: epoch
+eval_strategy: steps
+eval_steps: 25
+plot_loss: true
+
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+per_device_eval_batch_size: 2
+gradient_checkpointing: true
+learning_rate: 5.0e-5
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+
+report_to: tensorboard

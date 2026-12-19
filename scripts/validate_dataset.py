@@ -261,9 +261,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "files",
-        nargs="+",
+        nargs="*",
         type=Path,
         help="待校验的 JSONL 文件路径（可一次传多个，如 data/train.jsonl data/valid.jsonl，自动跨文件查重）",
+    )
+    parser.add_argument(
+        "--input",
+        action="append",
+        type=Path,
+        default=[],
+        dest="extra_files",
+        help="兼容写法：待校验 JSONL 路径（可多次传入，等价于位置参数）",
     )
     parser.add_argument(
         "--schema",
@@ -305,11 +313,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    input_paths = list(args.files) + list(args.extra_files)
+    if not input_paths:
+        print("[错误] 请至少提供一个待校验的 JSONL 文件路径（位置参数或 --input）", file=sys.stderr)
+        sys.exit(2)
     schema = json.loads(args.schema.read_text(encoding="utf-8"))
     expected_system = None if args.allow_custom_system else args.system_prompt.read_text(encoding="utf-8")
     eval_cases = load_eval_inputs(args.eval_cases)
     code = validate_files(
-        paths=args.files,
+        paths=input_paths,
         schema=schema,
         expected_system=expected_system,
         eval_cases=eval_cases,
