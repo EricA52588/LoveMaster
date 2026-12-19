@@ -6,17 +6,22 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from lovemaster_schema import ChatSample  # noqa: E402
 
 
 def get_stage(record: dict[str, Any]) -> str:
     try:
-        asst = json.loads(record["messages"][2]["content"])
-        return str((asst.get("background") or {}).get("relationship_stage", "其他"))
+        return ChatSample.from_messages_dict(record).analysis.background.relationship_stage
     except Exception:
         return "其他"
 

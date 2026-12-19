@@ -18,6 +18,7 @@ PROJECT_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from lovemaster_schema import ChatSample, LoveMasterAnalysis  # noqa: E402
 from run_baseline import http_json_request, parse_json_output, validate_against_schema  # noqa: E402
 from validate_dataset import check_leakage, load_eval_inputs, normalize_text  # noqa: E402
 
@@ -366,17 +367,15 @@ def main() -> None:
     ) -> None:
         nonlocal ok_count, fail_count
         if parsed is not None:
-            record = {
-                "messages": [
-                    {"role": "system", "content": student_system},
-                    {"role": "user", "content": user_text},
-                    {"role": "assistant", "content": json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))},
-                ]
-            }
-            out_f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            sample = ChatSample(
+                user_input=user_text,
+                analysis=LoveMasterAnalysis.from_dict(parsed),
+                system_prompt=student_system,
+            )
+            out_f.write(sample.to_jsonl_line() + "\n")
             out_f.flush()
             ok_count += 1
-            stage = (parsed.get("background") or {}).get("relationship_stage", "?")
+            stage = sample.analysis.background.relationship_stage
             print(f"  [{done_idx}/{len(pending)}] [OK] {item_id} | stage={stage} | {elapsed:.1f}s")
         else:
             fail_record = {
