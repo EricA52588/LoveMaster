@@ -6,7 +6,7 @@
 
 ```text
 LoveMaster/
-├── configs/                # 云端 LLaMA-Factory 训练与 bf16 推理配置（v2 / v3）
+├── configs/                # 云端 LLaMA-Factory 多显存规格配置（24GB QLoRA v2/v3 & 48GB 原生 bf16 LoRA v3）
 ├── data/                   # 清洗抽样、DeepSeek 蒸馏数据（1,000 条）与分层切分集（mlx_sft/）
 ├── eval/
 │   ├── schema.json         # 结构化输出规范（JSON Schema Draft 2020-12）

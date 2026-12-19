@@ -1,0 +1,41 @@
+### LoveMaster Phase-2 Native bf16 LoRA v3 Training Config (48GB GPU, e.g. vGPU-48GB / A40 / L40)
+### 48GB 显存优势：
+### 1. 去掉 quantization_bit: 4，直接跑原生 bf16 标准 LoRA（无 4bit 量化损耗，前向/反向速度显著快于 QLoRA）
+### 2. per_device_train_batch_size 提至 4、gradient_accumulation_steps 降至 4（等效 batch 仍为 16，吃满 48GB 显存提速）
+### 3. 保留 configs/train_qlora_v3.yaml 给 24GB 显卡（RTX 4090 / 4090D / 3090）复用
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+dataset_dir: /root/autodl-tmp/LoveMaster/lf_data
+dataset: lovemaster_train
+eval_dataset: lovemaster_valid
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+
+output_dir: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_lora_v3_48gb
+overwrite_output_dir: true
+logging_steps: 5
+save_strategy: epoch
+eval_strategy: steps
+eval_steps: 25
+plot_loss: true
+
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4
+per_device_eval_batch_size: 4
+learning_rate: 5.0e-5
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+
+report_to: tensorboard

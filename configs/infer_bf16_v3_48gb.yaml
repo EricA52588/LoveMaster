@@ -1,0 +1,8 @@
+### LoveMaster Phase-2 Native bf16 Inference Config v3 (48GB GPU -> qwen25_7b_lora_v3_48gb)
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+adapter_name_or_path: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_lora_v3_48gb
+template: qwen
+finetuning_type: lora
+infer_backend: huggingface
+infer_dtype: bfloat16
