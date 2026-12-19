@@ -43,8 +43,9 @@ LoveMaster/
 - [x] Step 4：工程重构——抽出 `scripts/lovemaster_schema.py` 标准类与 `scripts/pretty_view.py` 可读格式化工具
 - [x] Step 5：升级 `prompts/baseline_v2.txt`（补齐 7 级阶段优先级规则）、扩充黄金评测集至 **50 条**、蒸馏库扩至 **1,000 条（0 失败 / 0 警告 / 0 泄露）** 并限峰均衡切分 **791 条（`train 712 / valid 79`）**
 - [x] Step 6：48GB 显卡完成原生 `bf16` **LoRA v3**（`eval_loss=1.4731`）与 **50 题大考**（严格 JSON `100%` / Schema `94%` / 阶段分类 `86%`，**同口径原 8 题阶段分类 `100%` 满分**），沉淀人工盲测对比文档 `experiments/ab_comparison_base_vs_lora_v3.md`
-- [x] Step 7：云端通过 `configs/export_lora_v3.yaml`（`llamafactory-cli export`）无损合并出完整 `bf16` 权重（`15G`），并由 `llama.cpp` 量化为 `Q4_K_M` GGUF（`4460.45 MiB` / `4.4G`），切分 2 份经夸克网盘回传本机对接 Ollama 离线运行
-- [ ] 第三阶段（下一步）：构建 RAG 案例/沟通策略知识库与检索实验（并可选针对 `现实冲突` 广义场景补强困难负样本）
+- [x] Step 7：云端通过 `configs/export_lora_v3.yaml`（`llamafactory-cli export`）无损合并出完整 `bf16` 权重（`15G`），经 `llama.cpp` 量化为 `Q4_K_M` GGUF（`4460.45 MiB` / `4.4G`）并跑通本机 Ollama 离线对话闭环
+- [ ] Step 8（进行中）：构建 **v4 爱情+心理专属领域与身份边界数据集**（署名 `Beee`，双 `System` 隔离：保留 7 字段 JSON 分析 + 新增 500 条自然陪伴/身份/跨界拒答/防误杀/心理危机底线语料及 30 题边界评测集）
+- [ ] 第三阶段（下一步）：基于 v4 稳定基线构建 RAG 案例/沟通策略知识库与检索实验
 
 ## 实验横向对比
 
