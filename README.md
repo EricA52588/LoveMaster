@@ -36,25 +36,26 @@ LoveMaster/
 - [x] Step 2：编写首批 8 条黄金测试集 `eval/test_cases.jsonl` 与 `prompts/baseline_v1.txt`
 - [x] Step 3：跑通本地 MLX（`Qwen2.5-7B-Instruct-4bit`）Baseline 评测脚本并沉淀首份报告
 
-### 第二阶段：数据工程与云端 QLoRA 微调（已完成 v1 / v2 两轮闭环）
+### 第二阶段：数据工程与云端 LoRA/QLoRA 微调（已完成 v1 / v2 / v3 三轮闭环）
 - [x] Step 1：打通数据工程全链路（`clean_raw.py` → `distill_dataset.py` 并发蒸馏 → `validate_dataset.py` 终检 → `split_dataset.py` 分层切分）
 - [x] Step 2：完成首轮 50 条种子集 QLoRA v1 闭环并复盘定位 4 类核心问题（类别失衡、`cutoff_len=2048` 截断、复读退化、4bit 推理慢）
 - [x] Step 3：扩量至 570 条零警告蒸馏集（含 `冷战 40 + 复合 30` 定向补充），限峰均衡切分 416 条（`train 374 / valid 42`），AutoDL RTX 4090D 完成 QLoRA v2（`cutoff_len=4096`, `3 epochs`, `eval_loss=1.4463`）与原生 `bf16 + repetition_penalty=1.1` 复测
 - [x] Step 4：工程重构——抽出 `scripts/lovemaster_schema.py` 标准类与 `scripts/pretty_view.py` 可读格式化工具
 - [x] Step 5：升级 `prompts/baseline_v2.txt`（补齐 7 级阶段优先级规则）、扩充黄金评测集至 **50 条**、蒸馏库扩至 **1,000 条（0 失败 / 0 警告 / 0 泄露）** 并限峰均衡切分 **791 条（`train 712 / valid 79`）**
-- [ ] Step 6（下一步）：云端 AutoDL RTX 4090D 跑 **QLoRA v3** 与 50 题原生 `bf16` 大考，验证 `relationship_stage` 准确率突破 `85%+`，之后推进第三阶段 RAG 实验
+- [x] Step 6：48GB 显卡完成原生 `bf16` **LoRA v3**（`eval_loss=1.4731`）与 **50 题大考**（严格 JSON `100%` / Schema `94%` / 阶段分类 `86%`，**同口径原 8 题阶段分类 `100%` 满分**），沉淀人工盲测对比文档 `experiments/ab_comparison_base_vs_lora_v3.md`
+- [ ] 第三阶段（下一步）：构建 RAG 案例/沟通策略知识库与检索实验（并可选针对 `现实冲突` 广义场景补强困难负样本）
 
-## 实验横向对比（8 条黄金测试集）
+## 实验横向对比
 
-| 指标 | 基座 Baseline (4bit) | QLoRA v1 (50条 / 5ep) | **QLoRA v2 (416条均衡 / 3ep / bf16)** |
-| :--- | :---: | :---: | :---: |
-| `eval_loss` | - | 1.7298 | **1.4463** |
-| 严格 JSON 解析率 | 100.0% | 62.5% | **100.0% (8/8)** |
-| **Schema 校验通过率** | 62.5% | 25.0% | **100.0% (8/8)** |
-| `relationship_stage` 准确率 | 50.0% | 12.5% | 50.0% (4/8) |
-| 平均单条耗时 | 21.82 s | 62.87 s | **15.86 s** |
+| 指标 | 基座 Baseline (4bit, 8题) | QLoRA v1 (50条, 8题) | QLoRA v2 (416条, 8题) | **LoRA v3 (791条 / 48GB bf16, 50题大考)** |
+| :--- | :---: | :---: | :---: | :---: |
+| `eval_loss` | - | 1.7298 | 1.4463 | **1.4731** (79条难验证集) |
+| 严格 JSON 解析率 | 100.0% | 62.5% | 100.0% | **100.0% (50/50)** |
+| **Schema 校验通过率** | 62.5% | 25.0% | 100.0% | **94.0% (47/50)** |
+| **`relationship_stage` 准确率** | 50.0% | 12.5% | 50.0% | **86.0% (43/50)**（原前 8 题 **100.0%**） |
+| 平均单条耗时 | 21.82 s | 62.87 s | 15.86 s | **16.16 s** |
 
-> 关键突破：QLoRA v2 彻底根治了复读死循环、Schema 违规、长文本主语混淆与 4bit 推理过慢问题；剩余 4 条阶段偏差均源于“背景关系（恋爱/分手）vs 当前核心冲突（冷战/现实冲突/复合）”优先级未在 `baseline_v1.txt` 中明确，列为下一轮首要优化项。
+> 关键里程碑：LoRA v3 在 50 题大考中实现 `暧昧 / 分手 / 复合` 三大阶段 **100%** 准确率、同口径原 8 题阶段准确率由 `50%` 跃升至 **`100%`**；同题人工盲测对比详见 [`experiments/ab_comparison_base_vs_lora_v3.md`](experiments/ab_comparison_base_vs_lora_v3.md)。
 
 ## 快速开始（MLX 本地推理与常用工具）
 
