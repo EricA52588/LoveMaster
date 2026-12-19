@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SYSTEM_PROMPT_PATH = PROJECT_ROOT / "prompts" / "baseline_v1.txt"
+DEFAULT_SYSTEM_PROMPT_PATH = PROJECT_ROOT / "prompts" / "baseline_v2.txt"
 DEFAULT_SCHEMA_PATH = PROJECT_ROOT / "eval" / "schema.json"
 
 VALID_STAGES: tuple[str, ...] = (
@@ -150,7 +150,7 @@ class LoveMasterAnalysis:
 class ChatSample:
     """Canonical 3-turn OpenAI/LLaMA-Factory training sample.
 
-    Automatically injects the unified system prompt from prompts/baseline_v1.txt
+    Automatically injects the unified system prompt from prompts/baseline_v2.txt
     when `system_prompt` is not explicitly provided.
     """
 
@@ -178,7 +178,7 @@ class ChatSample:
         """Serialize to human-friendly nested dict (unwraps assistant JSON, optionally folds system)."""
         sys_text = self.resolved_system_prompt()
         return {
-            "system": sys_text if show_system else f"<prompts/baseline_v1.txt ({len(sys_text)} chars)>",
+            "system": sys_text if show_system else f"<prompts/baseline_v2.txt ({len(sys_text)} chars)>",
             "user": self.user_input,
             "assistant": self.analysis.to_dict(),
         }

@@ -522,7 +522,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-tokens", type=int, default=1536, help="Max generation tokens (default: 1536)")
     parser.add_argument("--timeout", type=int, default=180, help="Per-case request timeout in seconds")
     parser.add_argument("--cases", default="eval/test_cases.jsonl", help="Path to test_cases.jsonl")
-    parser.add_argument("--prompt", default="prompts/baseline_v1.txt", help="Path to system prompt")
+    parser.add_argument("--prompt", default="prompts/baseline_v2.txt", help="Path to system prompt")
     parser.add_argument("--schema", default="eval/schema.json", help="Path to JSON schema")
     parser.add_argument("--output-dir", default="experiments", help="Base output directory")
     parser.add_argument("--limit", type=int, default=None, help="Run only the first N test cases")

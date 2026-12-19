@@ -1,0 +1,43 @@
+### LoveMaster Phase-2 QLoRA v3 Training Config (LLaMA-Factory / AutoDL RTX 4090D 24GB)
+### v3 升级点：
+### 1. 统一切换为 prompts/baseline_v2.txt（补齐 7 级 relationship_stage 判定优先级规则）
+### 2. 扩量至 ~900-1000 条均衡训练集（配合 50 条黄金评测集）
+### 3. 保持 cutoff_len: 4096、3 epochs、cosine + warmup 0.1、tensorboard 实时监控
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+quantization_bit: 4
+quantization_method: bnb
+
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+dataset_dir: /root/autodl-tmp/LoveMaster/lf_data
+dataset: lovemaster_train
+eval_dataset: lovemaster_valid
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+
+output_dir: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_qlora_v3
+overwrite_output_dir: true
+logging_steps: 5
+save_strategy: epoch
+eval_strategy: steps
+eval_steps: 25
+plot_loss: true
+
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+per_device_eval_batch_size: 2
+learning_rate: 5.0e-5
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+
+report_to: tensorboard

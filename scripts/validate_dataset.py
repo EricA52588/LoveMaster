@@ -274,8 +274,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--system-prompt",
         type=Path,
-        default=PROJECT_ROOT / "prompts" / "baseline_v1.txt",
-        help="基准 system 提示词路径（默认 prompts/baseline_v1.txt）",
+        default=PROJECT_ROOT / "prompts" / "baseline_v2.txt",
+        help="基准 system 提示词路径（默认 prompts/baseline_v2.txt）",
     )
     parser.add_argument(
         "--allow-custom-system",

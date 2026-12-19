@@ -6,14 +6,15 @@
 
 ```text
 LoveMaster/
-├── configs/                # 云端 LLaMA-Factory 训练与 bf16 推理配置（v2）
-├── data/                   # 清洗抽样、DeepSeek 蒸馏数据与分层切分集（mlx_sft/）
+├── configs/                # 云端 LLaMA-Factory 训练与 bf16 推理配置（v2 / v3）
+├── data/                   # 清洗抽样、DeepSeek 蒸馏数据（1,000 条）与分层切分集（mlx_sft/）
 ├── eval/
 │   ├── schema.json         # 结构化输出规范（JSON Schema Draft 2020-12）
-│   ├── test_cases.jsonl    # 黄金测试集（8 条脱敏关系案例）
+│   ├── test_cases.jsonl    # 黄金测试集（50 条脱敏关系案例）
 │   └── test_cases.pretty.json # 人类可读格式化版测试集
 ├── prompts/
-│   ├── baseline_v1.txt     # 学生模型推理与训练系统提示词
+│   ├── baseline_v1.txt     # v1 学生模型系统提示词
+│   ├── baseline_v2.txt     # v2 学生模型系统提示词（含 7 级阶段判定优先级规则）
 │   └── teacher_distill_v1.txt # 教师模型蒸馏提示词
 ├── scripts/
 │   ├── lovemaster_schema.py # 7 字段标准数据类与 ChatSample 统一封装
@@ -40,8 +41,8 @@ LoveMaster/
 - [x] Step 2：完成首轮 50 条种子集 QLoRA v1 闭环并复盘定位 4 类核心问题（类别失衡、`cutoff_len=2048` 截断、复读退化、4bit 推理慢）
 - [x] Step 3：扩量至 570 条零警告蒸馏集（含 `冷战 40 + 复合 30` 定向补充），限峰均衡切分 416 条（`train 374 / valid 42`），AutoDL RTX 4090D 完成 QLoRA v2（`cutoff_len=4096`, `3 epochs`, `eval_loss=1.4463`）与原生 `bf16 + repetition_penalty=1.1` 复测
 - [x] Step 4：工程重构——抽出 `scripts/lovemaster_schema.py` 标准类与 `scripts/pretty_view.py` 可读格式化工具
-- [ ] Step 5（下一步优先）：升级系统提示词补齐 `relationship_stage` 阶段优先级判定规则，将阶段分类准确率从 `50%` 拉升至 `85%+`
-- [ ] Step 6：在规则对齐后进一步扩充均衡数据集规模，推进 QLoRA v3 与第三阶段 RAG 实验
+- [x] Step 5：升级 `prompts/baseline_v2.txt`（补齐 7 级阶段优先级规则）、扩充黄金评测集至 **50 条**、蒸馏库扩至 **1,000 条（0 失败 / 0 警告 / 0 泄露）** 并限峰均衡切分 **791 条（`train 712 / valid 79`）**
+- [ ] Step 6（下一步）：云端 AutoDL RTX 4090D 跑 **QLoRA v3** 与 50 题原生 `bf16` 大考，验证 `relationship_stage` 准确率突破 `85%+`，之后推进第三阶段 RAG 实验
 
 ## 实验横向对比（8 条黄金测试集）
 

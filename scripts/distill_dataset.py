@@ -214,8 +214,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--student-system-prompt",
         type=Path,
-        default=PROJECT_ROOT / "prompts" / "baseline_v1.txt",
-        help="写入训练集的 system 提示词路径，必须与推理一致（默认 prompts/baseline_v1.txt）",
+        default=PROJECT_ROOT / "prompts" / "baseline_v2.txt",
+        help="写入训练集的 system 提示词路径，必须与推理一致（默认 prompts/baseline_v2.txt）",
     )
     parser.add_argument(
         "--schema",
