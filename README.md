@@ -6,7 +6,7 @@
 
 ```text
 LoveMaster/
-├── configs/                # 云端 LLaMA-Factory 多显存规格配置（24GB QLoRA v2/v3 & 48GB 原生 bf16 LoRA v3）
+├── configs/                # 云端 LLaMA-Factory 多显存规格配置（24GB QLoRA v2/v3、48GB 原生 bf16 LoRA v3 与合并导出 export_lora_v3.yaml）
 ├── data/                   # 清洗抽样、DeepSeek 蒸馏数据（1,000 条）与分层切分集（mlx_sft/）
 ├── eval/
 │   ├── schema.json         # 结构化输出规范（JSON Schema Draft 2020-12）
@@ -43,6 +43,7 @@ LoveMaster/
 - [x] Step 4：工程重构——抽出 `scripts/lovemaster_schema.py` 标准类与 `scripts/pretty_view.py` 可读格式化工具
 - [x] Step 5：升级 `prompts/baseline_v2.txt`（补齐 7 级阶段优先级规则）、扩充黄金评测集至 **50 条**、蒸馏库扩至 **1,000 条（0 失败 / 0 警告 / 0 泄露）** 并限峰均衡切分 **791 条（`train 712 / valid 79`）**
 - [x] Step 6：48GB 显卡完成原生 `bf16` **LoRA v3**（`eval_loss=1.4731`）与 **50 题大考**（严格 JSON `100%` / Schema `94%` / 阶段分类 `86%`，**同口径原 8 题阶段分类 `100%` 满分**），沉淀人工盲测对比文档 `experiments/ab_comparison_base_vs_lora_v3.md`
+- [x] Step 7：云端通过 `configs/export_lora_v3.yaml`（`llamafactory-cli export`）无损合并出完整 `bf16` 权重（`15G`），并由 `llama.cpp` 量化为 `Q4_K_M` GGUF（`4460.45 MiB` / `4.4G`），切分 2 份经夸克网盘回传本机对接 Ollama 离线运行
 - [ ] 第三阶段（下一步）：构建 RAG 案例/沟通策略知识库与检索实验（并可选针对 `现实冲突` 广义场景补强困难负样本）
 
 ## 实验横向对比
@@ -75,4 +76,21 @@ python3 scripts/run_baseline.py --mode prompt --repetition-penalty 1.1 --max-tok
 
 # 4. 人类可读格式化查看任意 JSONL（自动解包嵌套 JSON 并折叠重复 system）
 python3 scripts/pretty_view.py data/mlx_sft/train.jsonl --index 0
+```
+
+### 本地 Ollama 离线运行（LoRA v3 Q4_K_M GGUF）
+
+将云端量化好的 `lovemaster_v3_Q4_K_M.gguf`（4.4G，若分片下载则先 `cat lovemaster_v3_Q4_K_M.part_* > lovemaster_v3_Q4_K_M.gguf`）放入 `models/` 后：
+
+```bash
+cd models
+cat > Modelfile << 'EOF'
+FROM ./lovemaster_v3_Q4_K_M.gguf
+PARAMETER num_ctx 4096
+PARAMETER num_predict 2048
+PARAMETER temperature 0.2
+PARAMETER repeat_penalty 1.1
+EOF
+ollama create lovemaster-v3 -f Modelfile
+ollama run lovemaster-v3
 ```

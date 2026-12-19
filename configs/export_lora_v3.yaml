@@ -1,0 +1,13 @@
+### LoveMaster Phase-2 LoRA v3 Merge/Export Config (bf16 full weights)
+### 用法：在云端 AutoDL 执行 `llamafactory-cli export configs/export_lora_v3.yaml`
+### 若后续在 16GB M4 Air 离线运行，请将 export_dir 拖回本机后用 `mlx_lm.convert` 转 4bit
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+adapter_name_or_path: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_lora_v3_48gb
+template: qwen
+finetuning_type: lora
+
+export_dir: /root/autodl-tmp/LoveMaster/outputs/qwen25_7b_v3_merged
+export_size: 4
+export_device: auto
+export_legacy_format: false
