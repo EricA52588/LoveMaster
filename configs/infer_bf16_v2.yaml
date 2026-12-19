@@ -1,0 +1,19 @@
+### LoveMaster Phase-2 Native bf16 Inference Config (LLaMA-Factory API / AutoDL RTX 4090D 24GB)
+### 修复项：
+### 1. 去掉 quantization_bit: 4，改用原生 bf16（24GB 显存轻松装下 7B bf16 + LoRA，省去逐字反量化开销，提速 3-4 倍）
+### 2. 开启 repetition_penalty: 1.1，抑制自回归复读死循环
+### 3. max_new_tokens 设为 2048，防止长 JSON 被截断
+
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+adapter_name_or_path: saves/qwen2.5-7b-lovemaster-qlora-v2
+template: qwen
+finetuning_type: lora
+infer_backend: huggingface
+infer_dtype: bfloat16
+trust_remote_code: true
+
+### decoding defaults (配合 scripts/run_baseline.py --repetition-penalty 1.1 --max-tokens 2048)
+temperature: 0.2
+top_p: 0.9
+repetition_penalty: 1.1
+max_new_tokens: 2048

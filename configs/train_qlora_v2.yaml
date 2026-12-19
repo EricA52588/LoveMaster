@@ -1,0 +1,51 @@
+### LoveMaster Phase-2 QLoRA v2 Training Config (LLaMA-Factory / AutoDL RTX 4090D 24GB)
+### 修复项：
+### 1. cutoff_len 提升至 4096（防止 system 1718字 + user + assistant 2146字 被截断，消除结束符丢失导致的复读）
+### 2. num_train_epochs 降至 3.0（500+ 均衡数据下防止分布过窄与重复退化）
+### 3. 开启 tensorboard 与 loss 绘图，便于复盘
+
+### model
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+quantization_bit: 4
+quantization_method: bitsandbytes
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+### dataset
+dataset: lovemaster_train_v2
+eval_dataset: lovemaster_valid_v2
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+preprocessing_num_workers: 8
+
+### output
+output_dir: saves/qwen2.5-7b-lovemaster-qlora-v2
+logging_steps: 5
+save_strategy: epoch
+plot_loss: true
+overwrite_output_dir: true
+report_to: tensorboard
+
+### train
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 5.0e-5
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+ddp_timeout: 180000000
+
+### eval
+per_device_eval_batch_size: 2
+eval_strategy: steps
+eval_steps: 15

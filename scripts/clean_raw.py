@@ -21,11 +21,24 @@ from validate_dataset import check_leakage, load_eval_inputs, normalize_text  # 
 
 # Priority-ordered buckets aligned with eval/schema.json relationship_stage
 STAGE_BUCKETS: list[tuple[str, list[str]]] = [
-    ("复合", ["复合", "前任", "前男友", "前女友", "重新在一起", "挽回前"]),
-    ("冷战", ["冷战", "冷暴力", "不回消息", "已读不回", "不理我", "几天没联系", "不说话", "躲着我"]),
-    ("现实冲突", ["彩礼", "买房", "房子", "父母反对", "不同意", "异地", "婆媳", "订婚", "结婚", "工资卡", "经济", "催婚", "家庭条件"]),
-    ("分手", ["分手", "提分", "拉黑", "失恋", "被甩", "分开", "离婚", "出轨", "背叛"]),
-    ("暧昧", ["暧昧", "暗恋", "表白", "相亲", "追求", "备胎", "喜欢一个", "认识不久", "聊了"]),
+    ("复合", ["复合", "重新在一起", "挽回", "和好", "回头找", "前任", "前男友", "前女友"]),
+    (
+        "冷战",
+        [
+            "冷战", "冷暴力", "不回消息", "已读不回", "不理我", "几天没联系", "不说话", "躲着我",
+            "冷淡", "冷落", "疏远", "爱答不理", "不联系", "不接电话", "敷衍", "沉默", "回避",
+            "赌气", "不搭理", "没回", "不回我",
+        ],
+    ),
+    (
+        "现实冲突",
+        [
+            "彩礼", "买房", "房子", "父母反对", "不同意", "异地", "婆媳", "订婚", "结婚",
+            "工资卡", "经济", "催婚", "家庭条件", "房产", "借钱", "存款",
+        ],
+    ),
+    ("分手", ["分手", "提分", "拉黑", "失恋", "被甩", "分开", "离婚", "出轨", "背叛", "劈腿", "移情别恋"]),
+    ("暧昧", ["暧昧", "暗恋", "表白", "相亲", "追求", "备胎", "喜欢一个", "认识不久", "聊了", "好感", "约会", "单恋", "心动"]),
     ("恋爱", []),  # fallback for general relationship/marriage cases
 ]
 
@@ -83,6 +96,45 @@ def classify_bucket(text: str) -> str:
     return "恋爱"
 
 
+def load_excluded(exclude_path: Path | None) -> tuple[set[str], Counter[str]]:
+    """Load already-used normalized inputs and (if distilled messages JSONL) their real stage counts."""
+    excluded: set[str] = set()
+    stage_counts: Counter[str] = Counter()
+    if not exclude_path or not exclude_path.exists():
+        return excluded, stage_counts
+
+    with exclude_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+
+            if isinstance(obj.get("messages"), list) and len(obj["messages"]) >= 2:
+                user_text = str(obj["messages"][1].get("content", "")).strip()
+                if user_text:
+                    excluded.add(normalize_text(user_text))
+                if len(obj["messages"]) >= 3:
+                    try:
+                        asst = json.loads(str(obj["messages"][2].get("content", "")))
+                        stage = (asst.get("background") or {}).get("relationship_stage")
+                        if isinstance(stage, str) and stage:
+                            stage_counts[stage] += 1
+                    except json.JSONDecodeError:
+                        pass
+            elif isinstance(obj.get("user_input"), str) and obj["user_input"].strip():
+                excluded.add(normalize_text(obj["user_input"]))
+                bucket = obj.get("bucket")
+                if isinstance(bucket, str) and bucket:
+                    stage_counts[bucket] += 1
+    return excluded, stage_counts
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="从 PsyDTCorpus 清洗、脱敏并按关系阶段均衡抽样生成 data/raw_inputs.jsonl"
@@ -116,6 +168,12 @@ def parse_args() -> argparse.Namespace:
         default=PROJECT_ROOT / "eval" / "test_cases.jsonl",
         help="评测集路径，自动剔除相似样本（默认 eval/test_cases.jsonl）",
     )
+    parser.add_argument(
+        "--exclude",
+        type=Path,
+        default=None,
+        help="已有样本文件路径（如 data/distilled.jsonl），跳过已存在输入并按缺口均衡补齐配额",
+    )
     return parser.parse_args()
 
 
@@ -127,11 +185,13 @@ def main() -> None:
 
     raw_data = json.loads(args.input.read_text(encoding="utf-8"))
     eval_cases = load_eval_inputs(args.eval_cases)
+    excluded_norm, existing_stages = load_excluded(args.exclude)
 
     tag_counter: Counter[str] = Counter()
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    seen_norm: set[str] = set()
+    seen_norm: set[str] = set(excluded_norm)
     leaked_skipped = 0
+    excluded_skipped = 0
 
     for item in raw_data:
         if not isinstance(item, dict):
@@ -147,6 +207,8 @@ def main() -> None:
 
         norm = normalize_text(story)
         if norm in seen_norm:
+            if norm in excluded_norm:
+                excluded_skipped += 1
             continue
         if check_leakage(norm, eval_cases, threshold=0.80):
             leaked_skipped += 1
@@ -163,33 +225,48 @@ def main() -> None:
             }
         )
 
-    print(f"原始总条数：{len(raw_data)} | `{args.tag}` 标签条数：{tag_counter[args.tag]} | 过滤泄露：{leaked_skipped}")
+    print(
+        f"原始总条数：{len(raw_data)} | `{args.tag}` 标签条数：{tag_counter[args.tag]} | "
+        f"跳过已有：{excluded_skipped} | 过滤泄露：{leaked_skipped}"
+    )
     print("清洗后可用候选池分布：")
     for b, _ in STAGE_BUCKETS:
         print(f"  - {b}: {len(buckets[b])} 条")
 
-    # Stratified balanced sampling across the 6 stage buckets
+    # Stratified balanced sampling across the 6 stage buckets (compensating for existing_stages)
     rng = random.Random(args.seed)
     for b in buckets:
         rng.shuffle(buckets[b])
 
     bucket_names = [b for b, _ in STAGE_BUCKETS]
     selected: list[dict[str, Any]] = []
-    per_bucket_quota = max(1, args.total // len(bucket_names))
+    existing_in_buckets = sum(existing_stages.get(b, 0) for b in bucket_names)
+    combined_target = args.total + existing_in_buckets
+    target_per_bucket = max(1, (combined_target + len(bucket_names) - 1) // len(bucket_names))
 
-    # First pass: take up to per_bucket_quota from each bucket
-    leftovers: list[dict[str, Any]] = []
+    # First pass: allocate each bucket up to its deficit quota (target_per_bucket - existing)
+    leftovers: dict[str, list[dict[str, Any]]] = {}
     for b in bucket_names:
         pool = buckets[b]
-        take = min(len(pool), per_bucket_quota)
+        quota = max(0, target_per_bucket - existing_stages.get(b, 0))
+        take = min(len(pool), quota)
         selected.extend(pool[:take])
-        leftovers.extend(pool[take:])
+        leftovers[b] = pool[take:]
 
-    # Second pass: top up to args.total from remaining pools
-    if len(selected) < args.total and leftovers:
-        rng.shuffle(leftovers)
-        need = args.total - len(selected)
-        selected.extend(leftovers[:need])
+    # Trim if rounding pushed selected slightly over args.total
+    if len(selected) > args.total:
+        rng.shuffle(selected)
+        selected = selected[: args.total]
+
+    # Second pass: round-robin top up from remaining pools so no single bucket dominates
+    while len(selected) < args.total:
+        progressed = False
+        for b in bucket_names:
+            if leftovers[b] and len(selected) < args.total:
+                selected.append(leftovers[b].pop())
+                progressed = True
+        if not progressed:
+            break
 
     rng.shuffle(selected)
 
@@ -199,9 +276,11 @@ def main() -> None:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     final_dist = Counter(r["bucket"] for r in selected)
-    print(f"\n已导出 {len(selected)} 条均衡种子样本至：{args.output}")
+    print(f"\n已导出 {len(selected)} 条均衡样本至：{args.output}")
     for b in bucket_names:
-        print(f"  - {b}: {final_dist[b]} 条")
+        ext = existing_stages.get(b, 0)
+        suffix = f"（已有 {ext} + 新增 {final_dist[b]} = 预计 {ext + final_dist[b]}）" if ext else ""
+        print(f"  - {b}: {final_dist[b]} 条{suffix}")
 
 
 if __name__ == "__main__":

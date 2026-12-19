@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import sys
@@ -255,7 +256,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-tokens", type=int, default=2048, help="最大生成 token（默认 2048）")
     parser.add_argument("--timeout", type=int, default=120, help="单次请求超时秒数（默认 120）")
     parser.add_argument("--max-retries", type=int, default=2, help="Schema 校验失败时的自动纠错重试次数（默认 2）")
-    parser.add_argument("--sleep", type=float, default=0.5, help="条间休眠秒数，防触发限流（默认 0.5）")
+    parser.add_argument("--sleep", type=float, default=0.5, help="条间休眠秒数，防触发限流（默认 0.5，单线程时生效）")
+    parser.add_argument("--workers", type=int, default=1, help="并发请求线程数（默认 1；云端 API 建议 5~8 提速）")
     parser.add_argument("--limit", type=int, default=0, help="最多处理的新样本条数，0 表示不限")
     parser.add_argument(
         "--json-mode",
@@ -334,54 +336,77 @@ def main() -> None:
     ok_count = 0
     fail_count = 0
 
+    def _run_item(item_id: str, user_text: str) -> tuple[str, str, dict[str, Any] | None, list[str], str, float]:
+        t0 = time.perf_counter()
+        parsed, errors, raw_out = distill_one(
+            user_text=user_text,
+            teacher_prompt=teacher_prompt,
+            schema=schema,
+            base_url=args.base_url,
+            model=args.model,
+            api_key=args.api_key,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            timeout=args.timeout,
+            json_mode=args.json_mode,
+            max_retries=args.max_retries,
+        )
+        return item_id, user_text, parsed, errors, raw_out, time.perf_counter() - t0
+
+    def _handle_result(
+        done_idx: int,
+        item_id: str,
+        user_text: str,
+        parsed: dict[str, Any] | None,
+        errors: list[str],
+        raw_out: str,
+        elapsed: float,
+        out_f: Any,
+        fail_f: Any,
+    ) -> None:
+        nonlocal ok_count, fail_count
+        if parsed is not None:
+            record = {
+                "messages": [
+                    {"role": "system", "content": student_system},
+                    {"role": "user", "content": user_text},
+                    {"role": "assistant", "content": json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))},
+                ]
+            }
+            out_f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            out_f.flush()
+            ok_count += 1
+            stage = (parsed.get("background") or {}).get("relationship_stage", "?")
+            print(f"  [{done_idx}/{len(pending)}] [OK] {item_id} | stage={stage} | {elapsed:.1f}s")
+        else:
+            fail_record = {
+                "id": item_id,
+                "user_input": user_text,
+                "errors": errors,
+                "last_raw_output": raw_out,
+            }
+            fail_f.write(json.dumps(fail_record, ensure_ascii=False) + "\n")
+            fail_f.flush()
+            fail_count += 1
+            print(f"  [{done_idx}/{len(pending)}] [FAIL] {item_id} | {elapsed:.1f}s | {errors[0] if errors else ''}")
+
     with (
         args.output.open("a", encoding="utf-8") as out_f,
         args.failed_output.open("a", encoding="utf-8") as fail_f,
     ):
-        for idx, (item_id, user_text) in enumerate(pending, start=1):
-            t0 = time.perf_counter()
-            parsed, errors, raw_out = distill_one(
-                user_text=user_text,
-                teacher_prompt=teacher_prompt,
-                schema=schema,
-                base_url=args.base_url,
-                model=args.model,
-                api_key=args.api_key,
-                temperature=args.temperature,
-                max_tokens=args.max_tokens,
-                timeout=args.timeout,
-                json_mode=args.json_mode,
-                max_retries=args.max_retries,
-            )
-            elapsed = time.perf_counter() - t0
-
-            if parsed is not None:
-                record = {
-                    "messages": [
-                        {"role": "system", "content": student_system},
-                        {"role": "user", "content": user_text},
-                        {"role": "assistant", "content": json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))},
-                    ]
-                }
-                out_f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                out_f.flush()
-                ok_count += 1
-                stage = (parsed.get("background") or {}).get("relationship_stage", "?")
-                print(f"  [{idx}/{len(pending)}] [OK] {item_id} | stage={stage} | {elapsed:.1f}s")
-            else:
-                fail_record = {
-                    "id": item_id,
-                    "user_input": user_text,
-                    "errors": errors,
-                    "last_raw_output": raw_out,
-                }
-                fail_f.write(json.dumps(fail_record, ensure_ascii=False) + "\n")
-                fail_f.flush()
-                fail_count += 1
-                print(f"  [{idx}/{len(pending)}] [FAIL] {item_id} | {elapsed:.1f}s | {errors[0] if errors else ''}")
-
-            if args.sleep > 0 and idx < len(pending):
-                time.sleep(args.sleep)
+        if args.workers <= 1:
+            for idx, (item_id, user_text) in enumerate(pending, start=1):
+                res = _run_item(item_id, user_text)
+                _handle_result(idx, *res, out_f, fail_f)
+                if args.sleep > 0 and idx < len(pending):
+                    time.sleep(args.sleep)
+        else:
+            print(f"启用并发蒸馏：workers={args.workers}")
+            with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                futures = [pool.submit(_run_item, item_id, user_text) for item_id, user_text in pending]
+                for done_idx, fut in enumerate(as_completed(futures), start=1):
+                    res = fut.result()
+                    _handle_result(done_idx, *res, out_f, fail_f)
 
     print(f"\n=== 蒸馏完成 === 成功：{ok_count} | 失败：{fail_count}")
     print(f"合格数据已写入：{args.output}")

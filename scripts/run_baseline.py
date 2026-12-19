@@ -172,6 +172,8 @@ def call_chat_completions(
     temperature: float,
     max_tokens: int,
     timeout: int,
+    repetition_penalty: float | None = None,
+    frequency_penalty: float | None = None,
 ) -> tuple[str, float]:
     """Call {base_url}/chat/completions and return (content, latency_seconds)."""
     payload: dict[str, Any] = {
@@ -184,6 +186,10 @@ def call_chat_completions(
         "max_tokens": max_tokens,
         "stream": False,
     }
+    if repetition_penalty is not None:
+        payload["repetition_penalty"] = repetition_penalty
+    if frequency_penalty is not None:
+        payload["frequency_penalty"] = frequency_penalty
     if mode == "structured":
         payload["response_format"] = {
             "type": "json_schema",
@@ -281,16 +287,23 @@ def build_report_markdown(
     schema_path: Path,
     metrics: dict[str, Any],
     records: list[dict[str, Any]],
+    repetition_penalty: float | None = None,
+    frequency_penalty: float | None = None,
 ) -> str:
     """Render a concise Markdown experiment report."""
     now_str = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    decode_params = [f"temperature={temperature}", f"max_tokens={max_tokens}"]
+    if repetition_penalty is not None:
+        decode_params.append(f"repetition_penalty={repetition_penalty}")
+    if frequency_penalty is not None:
+        decode_params.append(f"frequency_penalty={frequency_penalty}")
     lines = [
         f"# Baseline 评测报告 ({model} / {mode})",
         "",
         f"- **评测时间**：{now_str}",
         f"- **服务地址**：`{base_url}`",
         f"- **模型**：`{model}`",
-        f"- **模式**：`{mode}` (`temperature={temperature}`, `max_tokens={max_tokens}`)",
+        f"- **模式**：`{mode}` (`{', '.join(decode_params)}`)",
         f"- **测试集**：`{cases_path}`（共 {metrics['total']} 条）",
         f"- **提示词**：`{prompt_path}`",
         f"- **Schema**：`{schema_path}`",
@@ -494,6 +507,18 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--mode", choices=["prompt", "structured"], default="prompt", help="Evaluation mode")
     parser.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature")
+    parser.add_argument(
+        "--repetition-penalty",
+        type=float,
+        default=None,
+        help="Optional repetition_penalty (e.g. 1.1 for vLLM / LLaMA-Factory / MLX)",
+    )
+    parser.add_argument(
+        "--frequency-penalty",
+        type=float,
+        default=None,
+        help="Optional OpenAI frequency_penalty (e.g. 0.2)",
+    )
     parser.add_argument("--max-tokens", type=int, default=1536, help="Max generation tokens (default: 1536)")
     parser.add_argument("--timeout", type=int, default=180, help="Per-case request timeout in seconds")
     parser.add_argument("--cases", default="eval/test_cases.jsonl", help="Path to test_cases.jsonl")
@@ -542,6 +567,8 @@ def main() -> int:
             temperature=args.temperature,
             max_tokens=args.max_tokens,
             timeout=args.timeout,
+            repetition_penalty=args.repetition_penalty,
+            frequency_penalty=args.frequency_penalty,
         )
         rec = evaluate_record(case, raw_output, latency, schema)
         records.append(rec)
@@ -573,6 +600,8 @@ def main() -> int:
             schema_path=schema_path,
             metrics=metrics,
             records=records,
+            repetition_penalty=args.repetition_penalty,
+            frequency_penalty=args.frequency_penalty,
         ),
         encoding="utf-8",
     )

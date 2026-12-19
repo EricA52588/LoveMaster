@@ -36,6 +36,8 @@ def parse_args() -> argparse.Namespace:
         help="输出目录，将写入 train.jsonl 与 valid.jsonl（默认 data/mlx_sft）",
     )
     parser.add_argument("--val-ratio", type=float, default=0.2, help="验证集比例（默认 0.2）")
+    parser.add_argument("--max-per-stage", type=int, default=0, help="每个阶段最大保留条数，0 表示不限")
+    parser.add_argument("--max-other", type=int, default=0, help="“其他”阶段单独上限，0 表示跟随 --max-per-stage")
     parser.add_argument("--seed", type=int, default=42, help="随机种子（默认 42）")
     return parser.parse_args()
 
@@ -49,7 +51,21 @@ def main() -> None:
     for r in rows:
         by_stage[get_stage(r)].append(r)
 
-    target_val = max(1, round(len(rows) * args.val_ratio))
+    # Optional per-stage capping to prevent majority-class dominance
+    if args.max_per_stage > 0 or args.max_other > 0:
+        capped_total = 0
+        for stage in sorted(by_stage.keys()):
+            items = by_stage[stage]
+            rng.shuffle(items)
+            cap = args.max_other if (stage == "其他" and args.max_other > 0) else args.max_per_stage
+            if cap > 0 and len(items) > cap:
+                by_stage[stage] = items[:cap]
+            capped_total += len(by_stage[stage])
+        total_used = capped_total
+    else:
+        total_used = len(rows)
+
+    target_val = max(1, round(total_used * args.val_ratio))
     train_rows: list[dict[str, Any]] = []
     valid_rows: list[dict[str, Any]] = []
 
